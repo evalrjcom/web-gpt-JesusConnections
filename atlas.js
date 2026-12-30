@@ -490,18 +490,62 @@ function source(label, url) {
   anchor.href = url;
   return anchor;
 }
-function openLink(i) {
+// Reviewed against the paired texts. A catalog citation alone does not establish a quotation.
+const reviewed = new Map();
+for (const [label, titles] of Object.entries({
+  'Fulfillment statement': ['Lots cast for his clothing','A child called Immanuel','Light in Galilee','Bearing our infirmities','Numbered with transgressors','Good news for the poor','Rachel weeping','Called out of Egypt','A king riding on a donkey','The Passover lamb'],
+  'Explicit quotation': ['Bread in the wilderness','The prophet like Moses','Zeal for the temple','The Lord at God’s right hand','A priest like Melchizedek','The rejected stone','The suffering servant','The ruler from Bethlehem','They shall look on the pierced one','The scattered flock','The messenger ahead'],
+  'Explicit comparison': ['Lifted up in the wilderness','The sign of Jonah'],
+  'Apostolic interpretation': ['The promise to Abraham','Hope beyond the grave']
+})) {
+  for (const title of titles) reviewed.set(title,label);
+}
+const evidenceOf = row => row[3]==='Catalog reading' ? 'Catalog interpretation' : reviewed.get(row[0]) || 'Awaiting review';
+const chapterOf = ref => ref.split(':')[0];
+const pairKey = row => row[1]+'~'+row[2];
+for (const chapter of new Set([...links.map(row=>row[1]), ...[...links].sort((a,b)=>a[6]-b[6]).map(row=>row[2])].map(chapterOf))) {
+  get('chapter').add(new Option(chapter,chapter));
+}
+for (const label of new Set(links.map(evidenceOf))) get('evidence').add(new Option(label,label));
+function address(chapter,pair) {
+  const url = new URL(location.href);
+  url.hash = '';
+  for(const [key,value] of [['chapter',chapter],['pair',pair]]) {
+    if(value) url.searchParams.set(key,value);
+    else url.searchParams.delete(key);
+  }
+  return url;
+}
+function follow(chapter) {
+  get('chapter').value=chapter;
+  get('search').value=get('filter').value=get('evidence').value='';
+  if(dialog.open) dialog.close();
+  history.pushState(null,'',address(chapter,''));
+  filter();
+  get('chapter').focus();
+}
+function openLink(i, updateUrl=true) {
   const [title, old, newer, type, note, , , citations] = links[i];
   const heading = node('h2', title);
   heading.id = 'detailTitle';
   // Insert source material as plain text, including literal brackets and ampersands.
-  get('detail').replaceChildren(node('small', type), heading, node('p', note));
+  get('detail').replaceChildren(node('small', type), heading, node('strong',evidenceOf(links[i])), node('p', note));
+  const comparison=node('div','','comparison');
+  get('detail').append(comparison);
   for (const ref of [old, newer]) {
-    get('detail').append(node('h3', ref), node('blockquote', passages[ref] ?? 'Passage text unavailable.'));
+    const column=node('section','');
+    const chapter=chapterOf(ref);
+    const button=node('button','Follow '+chapter);
+    button.onclick=()=>follow(chapter);
+    column.append(node('h3',ref),node('blockquote',passages[ref]),button);
+    comparison.append(column);
   }
   get('detail').append(source('Jesus Centric KJV · edition text', 'https://github.com/evalrjcom/jesus-centric-kjv/blob/89b0521f84ff8bfe6570015887d1556ebcb4b1d3/docs/jesus_centric_kjv_all66.txt'));
   if (citations?.length) get('detail').append(source('According to the Scriptures · ' + citations.map(n => '#' + n).join(', '), 'https://www.accordingtothescriptures.org/prophecy/353prophecies.html'));
-  dialog.showModal();
+  const permalink=address(get('chapter').value,pairKey(links[i]));
+  get('detail').append(source('Permalink to this comparison',permalink.href));
+  if(updateUrl) history.pushState(null,'',permalink);
+  if(!dialog.open) dialog.showModal();
   dialog.scrollTop = 0;
 }
 // Equal references share endpoints even when several catalog entries cite them.
@@ -556,7 +600,7 @@ function cards() {
     const [title,old,newer,type] = links[i];
     const button = node('button','','card');
     button.dataset.index = i;
-    button.append(node('span',type,'tag'),node('span',title,'cardTitle'),node('span',old+' → '+newer,'refs'));
+    button.append(node('span',type+' · '+evidenceOf(links[i]),'tag'),node('span',title,'cardTitle'),node('span',old+' → '+newer,'refs'));
     return button;
   });
   get('cards').replaceChildren(...items);
@@ -568,17 +612,19 @@ function cards() {
 }
 function filter() {
   const query = normalize(get('search').value), type = get('filter').value;
-  matches = links.map((_,i)=>i).filter(i=>(!type || links[i][3]===type) && index[i].includes(query));
+  matches = links.map((_,i)=>i).filter(i=>(!type || links[i][3]===type) && (!get('chapter').value || links[i].slice(1,3).some(ref=>chapterOf(ref)===get('chapter').value)) && (!get('evidence').value || evidenceOf(links[i])===get('evidence').value) && index[i].includes(query));
   currentPage = 0;
-  get('shown').textContent = query || type ? matches.length+' matching current filters' : 'Across both testaments';
-  get('reset').disabled = !query && !type;
+  get('shown').textContent = query || type || get('chapter').value || get('evidence').value ? matches.length+' matching current filters' : 'Across both testaments';
+  get('reset').disabled = !query && !type && !get('chapter').value && !get('evidence').value;
   draw();
   cards();
 }
 get('total').textContent = links.length.toLocaleString();
 get('search').oninput = filter;
 get('filter').onchange = filter;
-get('reset').onclick = () => { get('search').value=''; get('filter').value=''; filter(); get('search').focus(); };
+get('evidence').onchange=filter;
+get('chapter').onchange=()=>follow(get('chapter').value);
+get('reset').onclick=()=>{ follow(''); get('search').focus(); };
 get('views').onclick = event => {
   if(event.target.tagName==='BUTTON') { view=event.target.textContent; draw(); }
 };
@@ -589,4 +635,16 @@ document.addEventListener('click', event => {
   const mark = event.target.closest('[data-index]');
   if(mark) openLink(Number(mark.dataset.index));
 });
-filter();
+function restore() {
+  const params=new URLSearchParams(location.search);
+  get('chapter').value=params.get('chapter') || '';
+  filter();
+  const pair=links.findIndex(row=>pairKey(row)===params.get('pair'));
+  if(pair>=0) openLink(pair,false);
+  else if(dialog.open) dialog.close();
+}
+dialog.addEventListener('close',()=>{
+  if(!dialog.open && new URLSearchParams(location.search).has('pair')) history.replaceState(null,'',address(get('chapter').value,''));
+});
+window.addEventListener('popstate',restore);
+restore();
