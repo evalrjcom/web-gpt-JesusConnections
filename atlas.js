@@ -1,4 +1,4 @@
-// Passages are ordered by their place in the canon. Descriptions are editorial summaries.
+// Canonically sorted passage pairs. Rank fields preserve the ordering of each testament.
 const links = [
  ["Seed of a woman (virgin birth)", "Genesis 3:15", "Galatians 4:4–5", "Catalog reading", "According to the Scriptures pairs these passages in its Christian messianic reading.", 0, 378, [1]],
  ["Seed of a woman (virgin birth)", "Genesis 3:15", "Matthew 1:18", "Catalog reading", "According to the Scriptures pairs these passages in its Christian messianic reading.", 1, 3, [1]],
@@ -260,7 +260,7 @@ const links = [
  ["Judge in righteousness", "Isaiah 11:4", "Acts 17:31", "Catalog reading", "According to the Scriptures pairs these passages in its Christian messianic reading.", 257, 342, [194]],
  ["Judges with the sword of His mouth", "Isaiah 11:4", "Revelation 2:16", "Catalog reading", "According to the Scriptures pairs these passages in its Christian messianic reading.", 258, 451, [195]],
  ["Judges with the sword of His mouth", "Isaiah 11:4", "Revelation 19:11,15", "Catalog reading", "According to the Scriptures pairs these passages in its Christian messianic reading.", 259, 461, [195]],
- ["Character: Righteous &amp; Faithful", "Isaiah 11:5", "Revelation 19:11", "Catalog reading", "According to the Scriptures pairs these passages in its Christian messianic reading.", 260, 460, [196]],
+ ["Character: Righteous & Faithful", "Isaiah 11:5", "Revelation 19:11", "Catalog reading", "According to the Scriptures pairs these passages in its Christian messianic reading.", 260, 460, [196]],
  ["The Gentiles seek Him", "Isaiah 11:10", "John 12:18–21", "Catalog reading", "According to the Scriptures pairs these passages in its Christian messianic reading.", 261, 259, [197]],
  ["Called Jesus-Yeshua", "Isaiah 12:2", "Matthew 1:21", "Catalog reading", "According to the Scriptures pairs these passages in its Christian messianic reading.", 262, 7, [198]],
  ["The One given all authority to govern", "Isaiah 22:22", "Revelation 3:7", "Catalog reading", "According to the Scriptures pairs these passages in its Christian messianic reading.", 263, 454, [199]],
@@ -466,70 +466,127 @@ const links = [
  ["Forerunner in spirit of Elijah", "Malachi 4:5", "Matthew 17:11–13", "Catalog reading", "According to the Scriptures pairs these passages in its Christian messianic reading.", 463, 56, [355]],
  ["Forerunner would turn many to righteousness", "Malachi 4:6", "Luke 1:16–17", "Catalog reading", "According to the Scriptures pairs these passages in its Christian messianic reading.", 464, 136, [356]]
 ];
-const views=['Rainbow','Network','Matrix'];
-let view=views[0];
-const byId=id=>document.getElementById(id);
-function openLink(i){
- const [title,old,newer,type,note]=links[i];
- byId('detail').innerHTML='<small>'+type.toUpperCase()+'</small><h2>'+title+'</h2><div class="refs">'+old+' → '+newer+'</div><p>'+note+'</p>';
- for(const ref of [old,newer]){
-  const heading=document.createElement('h3'), quote=document.createElement('blockquote');
-  heading.textContent=ref;
-  quote.textContent=passages[ref];
-  byId('detail').append(heading,quote);
- }
- const source=document.createElement('a');
- source.href='https://github.com/evalrjcom/jesus-centric-kjv/blob/89b0521f84ff8bfe6570015887d1556ebcb4b1d3/docs/jesus_centric_kjv_all66.txt';
- source.textContent='Source · Jesus Centric KJV ↗';
- byId('detail').append(source);
- if(links[i][7]){
-  const citation=document.createElement('p');
-  const catalog=document.createElement('a');
-  catalog.href='https://www.accordingtothescriptures.org/prophecy/353prophecies.html';
-  catalog.textContent='According to the Scriptures · catalog '+links[i][7].map(n=>'#'+n).join(', ');
-  citation.append(catalog);
-  byId('detail').append(citation);
- }
- document.querySelector('dialog').showModal();
+const get = id => document.getElementById(id);
+const dialog = document.querySelector('dialog');
+const pageSize = 24;
+let currentPage = 0;
+let view = 'Rainbow';
+let matches = [];
+const normalize = text => text.toLowerCase().replace(/[–—]/g, '-').replace(/[’‘]/g, "'").replace(/\s+/g, ' ').trim();
+const book = ref => ref.slice(0, ref.lastIndexOf(' '));
+
+// Cache the search index once. Both reference ranges and the edition's verse text are searchable.
+const index = links.map(([title, old, newer, type, note]) =>
+  normalize([title, old, newer, type, note, passages[old], passages[newer]].join(' '))
+);
+function node(tag, text, className) {
+  const item = document.createElement(tag);
+  item.textContent = text;
+  if (className) item.className = className;
+  return item;
 }
-function render(){
- const query=byId('search').value.trim().toLowerCase();
- const chosen=links.map((v,i)=>i).filter(i=>byId('filter').selectedIndex===0||links[i][3]===byId('filter').value).filter(i=>links[i].slice(0,4).join(' ').toLowerCase().includes(query));
- byId('count').textContent=chosen.length+' of '+links.length+' passage pairs';
- byId('views').innerHTML=views.map(v=>'<button aria-pressed="'+(view===v)+'" class="'+(view===v?'active':'')+'">'+v+'</button>').join('');
- const marks=[];
- const bookOf=ref=>ref.slice(0,ref.lastIndexOf(' '));
- const columns=[...new Set([...links].sort((a,b)=>a[6]-b[6]).map(row=>bookOf(row[2])))];
- const matrix=view==='Matrix';
- const width=matrix?190+columns.length*112:1100;
- byId('chartScroll').classList.toggle('matrix',matrix);
- byId('map').style.minWidth=matrix?width+'px':'';
- byId('map').setAttribute('viewBox','0 0 '+width+' '+(matrix?48+chosen.length*24:270));
- if(matrix) columns.forEach((book,j)=>marks.push('<text x="'+(190+j*112)+'" y="20" fill="#dce2d9">'+book+'</text>'));
- chosen.forEach(i=>{
- const [title,old,newer,type,note,a,b]=links[i],x=20+a*450/(links.length-1),y=600+b*450/(links.length-1),hue=335+i*38;
- let shape='';
- if(view==='Rainbow'){
- for(let j=0;j<(chosen.length>90?1:5);j++){
- const start=x+j*1.45,end=y+j*1.3,height=(end-start)*.218;
- shape+='<path d="M '+start+' 245 A '+(end-start)/2+' '+height+' 0 0 1 '+end+' 245" fill="none" stroke="hsl('+(hue+j*.8)+' 83% 70%)" opacity=".70"/>';
- }
- }else if(view==='Network'){
- shape='<path d="M '+x+' 190 C '+x+' 35 '+y+' 210 '+y+' 65" fill="none" stroke="hsl('+hue+' 80% 72%)" stroke-width="3"/><circle cx="'+x+'" cy="190" r="6"/><circle cx="'+y+'" cy="65" r="6"/>';
- }else{
- const rowY=32+chosen.indexOf(i)*24;
- const colX=190+columns.indexOf(bookOf(newer))*112;
- shape='<rect x="'+colX+'" y="'+rowY+'" width="80" height="20" rx="3" fill="hsl('+hue+' 70% 66%)"/><text x="20" y="'+(rowY+15)+'">'+old+'</text><text x="'+(colX+4)+'" y="'+(rowY+15)+'" fill="#161b1c">'+newer.split(' ').pop()+'</text>';
- }
- marks.push('<g data-index="'+i+'" fill="#dce2d9" style="cursor:pointer;font-family:monospace"><title>'+old+' → '+newer+'</title>'+shape+'</g>');
- });
- if(view==='Rainbow') for(let i=0;i<480;i++){let h=4+13*Math.abs(Math.sin(i*13)*Math.cos(i*.3));marks.push('<path stroke="#abb4ac" opacity=".7" d="M '+(20+i*2.2)+' 246 v '+h+'"/>');}
- byId('map').innerHTML=marks.join('');
- byId('cards').innerHTML=chosen.map(i=>{const [title,o,n,t]=links[i];return '<button class="card" data-index="'+i+'"><span class="tag">'+t.toUpperCase()+'</span><h3>'+title+'</h3><span class="refs">'+o+' → '+n+'</span><footer>Explore connection <span>↗</span></footer></button>';}).join('');
+function source(label, url) {
+  const anchor = node('a', label);
+  anchor.href = url;
+  return anchor;
 }
-byId('views').onclick=e=>{if(e.target.tagName==='BUTTON'){view=e.target.textContent;render();}};
-document.onclick=e=>{const item=e.target.closest('[data-index]');if(item)openLink(Number(item.dataset.index));};
-byId('close').onclick=()=>document.querySelector('dialog').close();
-byId('search').oninput=render;
-byId('filter').onchange=render;
-render();
+function openLink(i) {
+  const [title, old, newer, type, note, , , citations] = links[i];
+  const heading = node('h2', title);
+  heading.id = 'detailTitle';
+  // Insert source material as plain text, including literal brackets and ampersands.
+  get('detail').replaceChildren(node('small', type), heading, node('p', note));
+  for (const ref of [old, newer]) {
+    get('detail').append(node('h3', ref), node('blockquote', passages[ref] ?? 'Passage text unavailable.'));
+  }
+  get('detail').append(source('Jesus Centric KJV · edition text', 'https://github.com/evalrjcom/jesus-centric-kjv/blob/89b0521f84ff8bfe6570015887d1556ebcb4b1d3/docs/jesus_centric_kjv_all66.txt'));
+  if (citations?.length) get('detail').append(source('According to the Scriptures · ' + citations.map(n => '#' + n).join(', '), 'https://www.accordingtothescriptures.org/prophecy/353prophecies.html'));
+  dialog.showModal();
+  dialog.scrollTop = 0;
+}
+// Equal references share endpoints even when several catalog entries cite them.
+function positions(field, rank) {
+  const refs = [...new Set([...links].sort((a,b) => a[rank] - b[rank]).map(row => row[field]))];
+  return new Map(refs.map((ref, i) => [ref, i / Math.max(1, refs.length - 1)]));
+}
+const origins = positions(1, 5);
+const destinations = positions(2, 6);
+function svg(tag, attrs, text) {
+  const element = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const [key, value] of Object.entries(attrs)) element.setAttribute(key, value);
+  if (text !== undefined) element.textContent = text;
+  return element;
+}
+function draw() {
+  const matrix = view === 'Matrix';
+  const columns = [...new Set([...destinations.keys()].map(book))];
+  const width = matrix ? 190 + columns.length * 120 : 1100;
+  const map = get('map');
+  const fragment = document.createDocumentFragment();
+  map.setAttribute('viewBox', '0 0 ' + width + ' ' + (matrix ? 48 + matches.length * 24 : 266));
+  map.style.minWidth = matrix && matches.length ? width + 'px' : '';
+  map.hidden = !matches.length;
+  get('chartScroll').hidden = !matches.length;
+  document.querySelector('.axis').hidden = matrix || !matches.length;
+  get('chartScroll').classList.toggle('matrix', matrix);
+  if (matrix) columns.forEach((name,j) => fragment.append(svg('text', {x:190+j*120,y:18},name)));
+  matches.forEach((i,row) => {
+    const [, old, newer] = links[i];
+    const a = origins.get(old), b = destinations.get(newer);
+    const x = 18 + a*440, y = 618 + b*455;
+    const color = 'hsl(' + (340 + a*300) + ' 82% 72%)';
+    const group = svg('g', {'data-index':i});
+    group.append(svg('title',{},old+' → '+newer));
+    if (matrix) {
+      const left = 190 + columns.indexOf(book(newer))*120, top = 32+row*24;
+      group.append(svg('text',{x:12,y:top+15},old),svg('rect',{x:left,y:top,width:108,height:20,rx:3,fill:color}),svg('text',{x:left+6,y:top+15,fill:'#15201b'},newer.split(' ').pop()));
+    } else {
+      const path = view === 'Rainbow' ? 'M '+x+' 246 A '+(y-x)/2+' '+(y-x)*0.215+' 0 0 1 '+y+' 246' : 'M '+x+' 204 C '+x+' 60 '+y+' 216 '+y+' 65';
+      group.append(svg('path',{d:path,fill:'none',stroke:color,'stroke-width':matches.length<40?2.5:1.2,opacity:.78}));
+      if(view==='Network') for(const [cx,cy] of [[x,204],[y,65]]) group.append(svg('circle',{cx,cy,r:3,fill:color}));
+    }
+    fragment.append(group);
+  });
+  map.replaceChildren(fragment);
+  for (const button of get('views').children) button.setAttribute('aria-pressed',String(button.textContent===view));
+}
+function cards() {
+  const first = currentPage * pageSize;
+  const items = matches.slice(first,first+pageSize).map(i => {
+    const [title,old,newer,type] = links[i];
+    const button = node('button','','card');
+    button.dataset.index = i;
+    button.append(node('span',type,'tag'),node('span',title,'cardTitle'),node('span',old+' → '+newer,'refs'));
+    return button;
+  });
+  get('cards').replaceChildren(...items);
+  get('count').textContent = matches.length ? 'Showing '+(first+1)+'–'+(first+items.length)+' of '+matches.length+' passage pairs' : 'No passages match. Try another phrase or clear the filters.';
+  document.querySelector('.pager').hidden = matches.length<=pageSize;
+  get('prev').disabled = currentPage===0;
+  get('next').disabled = first+pageSize>=matches.length;
+  get('page').textContent = 'Page '+(currentPage+1)+' of '+Math.ceil(matches.length/pageSize);
+}
+function filter() {
+  const query = normalize(get('search').value), type = get('filter').value;
+  matches = links.map((_,i)=>i).filter(i=>(!type || links[i][3]===type) && index[i].includes(query));
+  currentPage = 0;
+  get('shown').textContent = query || type ? matches.length+' matching current filters' : 'Across both testaments';
+  get('reset').disabled = !query && !type;
+  draw();
+  cards();
+}
+get('total').textContent = links.length.toLocaleString();
+get('search').oninput = filter;
+get('filter').onchange = filter;
+get('reset').onclick = () => { get('search').value=''; get('filter').value=''; filter(); get('search').focus(); };
+get('views').onclick = event => {
+  if(event.target.tagName==='BUTTON') { view=event.target.textContent; draw(); }
+};
+for(const [id,step] of [['prev',-1],['next',1]]) get(id).onclick = () => {
+  currentPage+=step; cards(); get('cards').firstElementChild?.focus();
+};
+document.addEventListener('click', event => {
+  const mark = event.target.closest('[data-index]');
+  if(mark) openLink(Number(mark.dataset.index));
+});
+filter();

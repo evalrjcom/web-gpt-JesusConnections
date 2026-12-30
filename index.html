@@ -1,1 +1,40 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Jesus Connections · Scripture Atlas</title><link rel="stylesheet" href="style.css"></head><body><header><a class="brand" href="#">✳ <span>Jesus Connections</span></a><nav><a href="#atlas">Atlas</a><a href="#library">Connection library</a></nav></header><main><section id="atlas"><small>JESUS CENTRIC KJV · SCRIPTURE ATLAS</small><h1>The connection atlas<span>.</span></h1><p>Trace the threads between Old Testament passages and their connections to Jesus.</p><article class="panel"><div class="controls"><b><i></i> Scripture map</b><div id="views"></div></div><div id="chartScroll"><svg id="map" viewBox="0 0 1100 270" role="img" aria-label="Visual map of the Bible passages in the connection library"></svg></div><div class="axis"><span>OLD TESTAMENT</span><span>NEW TESTAMENT</span></div></article><div class="legend"><span>CONNECTION TYPES</span><label>● Prophecy</label><label>● Typology</label><label>● Reference</label></div></section><section id="library"><small>PASSAGE INDEX</small><div class="row"><h2>Connection library</h2><select id="filter" aria-label="Filter connection type"><option>All connections</option><option>Prophecy</option><option>Typology</option><option>Reference</option><option>Catalog reading</option></select></div><input id="search" type="search" placeholder="Search a passage, book, or theme" aria-label="Search connections"><p id="count" aria-live="polite"></p><div id="cards"></div></section></main><dialog><button id="close" aria-label="Close">×</button><div id="detail"></div></dialog><script src="passages.js"></script><script src="atlas.js"></script></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Jesus Connections · Scripture Atlas</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <a class="skip" href="#library">Skip to connection library</a>
+  <header><a class="brand" href="#atlas"><span aria-hidden="true">✳</span> Jesus Connections</a><nav><a href="#atlas">Atlas</a><a href="#library">Library</a></nav></header>
+  <main>
+    <section id="atlas">
+      <small>JESUS CENTRIC KJV</small>
+      <h1>The connection atlas<span>.</span></h1>
+      <p>Explore how Old Testament passages connect to Jesus in the New Testament.</p>
+      <article class="panel" aria-label="Passage connection map">
+        <div class="controls">
+          <!-- Both counts come from the same collection that feeds the map. -->
+          <div><strong id="total"></strong> <span>passage pairs</span><div id="shown"></div></div>
+          <div id="views" role="group" aria-label="Map view"><button>Rainbow</button><button>Network</button><button>Matrix</button></div>
+        </div>
+        <div id="chartScroll"><svg id="map" role="img" aria-label="Map of matching passage pairs"></svg></div>
+        <div class="axis"><span>Old Testament</span><span>New Testament</span></div>
+      </article>
+    </section>
+    <section id="library">
+      <small>PASSAGE INDEX</small><h2>Connection library</h2>
+      <div class="filters">
+        <label>Search passages<input id="search" type="search" placeholder="Book, verse, phrase, or theme"></label>
+        <label>Connection type<select id="filter"><option value="">All connections</option><option>Prophecy</option><option>Typology</option><option>Reference</option><option>Catalog reading</option></select></label>
+        <button id="reset">Clear filters</button>
+      </div>
+      <p id="count" role="status"></p><div id="cards"></div>
+      <div class="pager"><button id="prev">Previous</button><span id="page"></span><button id="next">Next</button></div>
+    </section>
+  </main>
+  <dialog aria-labelledby="detailTitle"><form method="dialog"><button aria-label="Close passage details" autofocus>Close ×</button></form><div id="detail"></div></dialog>
+  <script src="passages.js"></script><script src="atlas.js"></script>
+</body></html>
